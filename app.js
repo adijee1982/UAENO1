@@ -1,0 +1,452 @@
+const grid = document.getElementById('chartGrid');
+const timeframe = document.getElementById('timeframe');
+let layout = 1;
+const symbols = ['OANDA:XAUUSD','OANDA:XAUUSD','OANDA:XAUUSD','OANDA:XAUUSD'];
+const intervals = ['1','3','5','15'];
+function makeChart(symbol, interval) {
+  const card = document.createElement('div');
+  card.className = 'chart-card';
+  card.style.cssText = 'min-height:360px;background:#131722;position:relative;';
+  const container = document.createElement('div');
+  container.style.cssText = 'width:100%;height:100%;';
+  card.appendChild(container);
+
+  const status = document.createElement('div');
+  status.style.cssText = 'color:#c9a45c;padding:6px;font:12px Arial;';
+  status.textContent = 'Loading UAENO1 GOLD data...';
+  card.appendChild(status);
+
+  const frameMap = {'1':'M1','3':'M3','5':'M5','15':'M15'};
+  const frame = frameMap[String(interval)] || String(interval);
+
+  const chartOptions = {
+    width: 600,
+    height: 400,
+    layout: {
+      background: { color: '#131722' },
+      textColor: '#d1d4dc'
+    },
+    grid: {
+      vertLines: { color: '#252a36' },
+      horzLines: { color: '#252a36' }
+    },
+    rightPriceScale: { borderColor: '#363c4e' },
+    timeScale: { borderColor: '#363c4e', timeVisible: true }
+  };
+
+  const library = window.LightweightCharts;
+  if (!library) {
+    status.textContent = 'Chart library not loaded.';
+    return card;
+  }
+
+  const chart = library.createChart(container, chartOptions);
+const fullscreenBtn = document.createElement('button');
+
+fullscreenBtn.textContent = '⛶ Full Screen';
+
+fullscreenBtn.style.cssText =
+  'position:absolute;top:10px;right:10px;z-index:20;background:#c9a45c;color:#000;border:0;padding:9px 12px;border-radius:5px;font-weight:bold;cursor:pointer;';
+
+card.appendChild(fullscreenBtn);
+
+fullscreenBtn.onclick = async () => {
+  if (!document.fullscreenElement) {
+    await card.requestFullscreen();
+  } else {
+    await document.exitFullscreen();
+  }
+};
+
+card.addEventListener('fullscreenchange', () => {
+  setTimeout(() => {
+    chart.applyOptions({
+      width: container.clientWidth,
+      height: container.clientHeight
+    });
+    chart.timeScale().fitContent();
+  }, 100);
+});
+  const candleOptions = {
+    upColor: '#26a69a',
+    downColor: '#ef5350',
+    borderVisible: false,
+    wickUpColor: '#26a69a',
+    wickDownColor: '#ef5350'
+  };
+
+  const candles = chart.addSeries
+    ? chart.addSeries(library.CandlestickSeries, candleOptions)
+    : chart.addCandlestickSeries(candleOptions);
+
+  async function loadData() {
+    try {
+      const client = window.supabaseClient;
+
+      if (!client) {
+        status.textContent = 'Supabase connection not found.';
+        return;
+      }
+
+      const { data, error } = await client
+        .from('mt5_candles')
+        .select('candle_time,open_price,high_price,low_price,close_price')
+        .eq('symbol', 'XAUUSD')
+        .eq('timeframe', frame)
+        .order('candle_time', { ascending: false })
+        .limit(300);
+
+      if (error) throw error;
+
+      if (!data || data.length === 0) {
+        status.textContent = 'No candle data found for ' + frame;
+        return;
+      }
+
+      const chartData = data.reverse().map(row => ({
+        time: Number(row.candle_time),
+        open: Number(row.open_price),
+        high: Number(row.high_price),
+        low: Number(row.low_price),
+        close: Number(row.close_price)
+      }));
+
+      candles.setData(chartData);
+      chart.timeScale().fitContent();
+      status.textContent = 'UAENO1 GOLD · MT5 · ' + frame;
+    } catch (error) {
+      console.error('UAENO1 chart error:', error);
+      status.textContent = 'Chart error: ' + error.message;
+    }
+  }
+
+  function resizeChart() {
+    const width = container.clientWidth;
+    if (width > 0) chart.applyOptions({ width });
+  }
+
+  if (window.ResizeObserver) {
+    const observer = new ResizeObserver(resizeChart);
+    observer.observe(container);
+  }
+
+  requestAnimationFrame(resizeChart);
+  loadData();
+
+  const timer = setInterval(loadData, 1000);
+  card.dataset.chartTimer = String(timer);
+
+  return card;
+}
+
+function renderCharts() {
+  grid.querySelectorAll('.chart-card').forEach(card => {
+    if (card.dataset.chartTimer) {
+      clearInterval(Number(card.dataset.chartTimer));
+    }
+  });
+
+  grid.className = `chart-grid ${layout===1?'one':layout===2?'two':'four'}`;
+  grid.replaceChildren();
+
+  for (let i = 0; i < layout; i++) {
+    grid.append(
+      makeChart(symbols[i], layout === 1 ? timeframe.value : intervals[i])
+    );
+  }
+}
+document.querySelectorAll('.layout-btn').forEach(btn=>btn.addEventListener('click',()=>{
+  layout = Number(btn.dataset.layout);
+  document.querySelectorAll('.layout-btn').forEach(b=>b.classList.toggle('active',b===btn));
+  renderCharts();
+}));
+timeframe.addEventListener('change',()=>{if(layout===1)renderCharts();});
+const toast=document.getElementById('toast');let toastTimer;
+document.querySelectorAll('[data-message]').forEach(btn=>btn.addEventListener('click',()=>{toast.textContent=btn.dataset.message;toast.classList.add('show');clearTimeout(toastTimer);toastTimer=setTimeout(()=>toast.classList.remove('show'),3500)}));
+document.getElementById('menuToggle').addEventListener('click',()=>document.getElementById('nav').classList.toggle('open'));
+document.querySelectorAll('#nav a').forEach(a=>a.addEventListener('click',()=>document.getElementById('nav').classList.remove('open')));
+document.getElementById('year').textContent=new Date().getFullYear();
+renderCharts();
+// ===================================
+// UAENO1 GOLD - SUPABASE MEMBER LOGIN
+// ===================================
+
+const authClient = window.supabaseClient;
+
+const authModal = document.getElementById('authModal');
+const authForm = document.getElementById('authForm');
+const authTitle = document.getElementById('authTitle');
+const authMessage = document.getElementById('authMessage');
+const authName = document.getElementById('authName');
+const authEmail = document.getElementById('authEmail');
+const authPassword = document.getElementById('authPassword');
+const authSubmit = document.getElementById('authSubmit');
+const authStatus = document.getElementById('authStatus');
+const loginBtn = document.getElementById('loginBtn');
+const registerBtn = document.getElementById('registerBtn');
+const switchAuth = document.getElementById('switchAuth');
+
+let authMode = 'login';
+
+function showAuth(mode) {
+  authMode = mode;
+  authModal.style.display = 'flex';
+  authTitle.textContent = mode === 'login' ? 'Member Sign In' : 'Create Account';
+  authMessage.textContent = mode === 'login'
+    ? 'Welcome back to UAENO1 GOLD'
+    : 'Join UAENO1 GOLD for free';
+  authName.style.display = mode === 'register' ? 'block' : 'none';
+  authName.required = mode === 'register';
+  authPassword.autocomplete = mode === 'login' ? 'current-password' : 'new-password';
+  authSubmit.textContent = mode === 'login' ? 'Sign In' : 'Create Account';
+  switchAuth.textContent = mode === 'login'
+    ? 'Create an account'
+    : 'Already have an account? Sign in';
+  authStatus.textContent = '';
+}
+
+loginBtn.addEventListener('click', async () => {
+  const { data } = await authClient.auth.getSession();
+
+  if (data.session) {
+    await authClient.auth.signOut();
+    authStatus.textContent = 'You have signed out.';
+    return;
+  }
+
+  showAuth('login');
+});
+
+registerBtn.addEventListener('click', () => showAuth('register'));
+
+document.getElementById('closeAuth').addEventListener('click', () => {
+  authModal.style.display = 'none';
+});
+
+switchAuth.addEventListener('click', () => {
+  showAuth(authMode === 'login' ? 'register' : 'login');
+});
+
+authForm.addEventListener('submit', async (event) => {
+  event.preventDefault();
+
+  if (!authClient) {
+    authStatus.textContent = 'Supabase connection not found.';
+    return;
+  }
+
+  authSubmit.disabled = true;
+  authStatus.textContent = 'Please wait...';
+
+  const email = authEmail.value.trim();
+  const password = authPassword.value;
+
+  let result;
+
+  if (authMode === 'register') {
+    result = await authClient.auth.signUp({
+      email,
+      password,
+      options: {
+        data: {
+          display_name: authName.value.trim()
+        }
+      }
+    });
+  } else {
+    result = await authClient.auth.signInWithPassword({
+      email,
+      password
+    });
+  }
+
+  authSubmit.disabled = false;
+
+  if (result.error) {
+    authStatus.textContent = result.error.message;
+    return;
+  }
+
+  if (authMode === 'register' && !result.data.session) {
+    authStatus.textContent = 'Account created! Please check your email to confirm your account.';
+    return;
+  }
+
+  authStatus.textContent = 'Welcome to UAENO1 GOLD!';
+  authForm.reset();
+  authModal.style.display = 'none';
+});
+
+authClient.auth.onAuthStateChange((event, session) => {
+  if (session) {
+    loginBtn.textContent = 'Sign Out';
+    registerBtn.style.display = 'none';
+  } else {
+    loginBtn.textContent = 'Sign In';
+    registerBtn.style.display = '';
+  }
+});
+// ===================================
+// UAENO1 GOLD MEMBER DASHBOARD
+// ===================================
+
+const dashboard = document.getElementById('memberDashboard');
+const memberName = document.getElementById('memberName');
+const memberEmail = document.getElementById('memberEmail');
+const memberLogout = document.getElementById('memberLogout');
+
+async function updateMemberDashboard(session) {
+  if (!dashboard) return;
+
+  if (!session) {
+    dashboard.style.display = 'none';
+    return;
+  }
+
+  const user = session.user;
+
+  memberName.textContent =
+    user.user_metadata?.display_name || 'Member';
+
+  memberEmail.textContent = user.email || '';
+
+  dashboard.style.display = 'block';
+}
+
+authClient.auth.getSession().then(({ data }) => {
+  updateMemberDashboard(data.session);
+});
+
+authClient.auth.onAuthStateChange((event, session) => {
+  updateMemberDashboard(session);
+});
+
+memberLogout?.addEventListener('click', async () => {
+  const { error } = await authClient.auth.signOut();
+
+  if (error) {
+    alert(error.message);
+  } else {
+    dashboard.style.display = 'none';
+    authModal.style.display = 'none';
+    alert('You have signed out successfully.');
+  }
+});
+
+console.log('UAENO1 GOLD dashboard ready.');
+// ===================================
+// UAENO1 GOLD ADMIN DASHBOARD
+// ===================================
+
+const adminDashboard = document.getElementById('adminDashboard');
+const totalMembers = document.getElementById('totalMembers');
+const loadMembers = document.getElementById('loadMembers');
+const memberList = document.getElementById('memberList');
+
+async function checkAdmin(session) {
+  if (!adminDashboard) return;
+
+  adminDashboard.style.display = 'none';
+
+  if (!session) return;
+
+  const { data: profile, error } = await authClient
+    .from('member_profiles')
+    .select('role')
+    .eq('id', session.user.id)
+    .maybeSingle();
+
+  if (error || profile?.role !== 'admin') return;
+
+  adminDashboard.style.display = 'block';
+}
+
+authClient.auth.onAuthStateChange((event, session) => {
+  checkAdmin(session);
+});
+
+authClient.auth.getSession().then(({ data }) => {
+  checkAdmin(data.session);
+});
+
+loadMembers?.addEventListener('click', async () => {
+  memberList.textContent = 'Loading members...';
+
+  const { data, error } = await authClient
+    .from('member_profiles')
+    .select('id, display_name, email, role, created_at')
+    .order('created_at', { ascending: false });
+
+  if (error) {
+    memberList.textContent = error.message;
+    return;
+  }
+
+  totalMembers.textContent = data.length;
+
+  memberList.replaceChildren();
+
+  data.forEach(member => {
+  const item = document.createElement('div');
+  item.style.padding = '12px';
+  item.style.borderBottom = '1px solid #d4af37';
+
+  const name = document.createElement('strong');
+  name.textContent = member.display_name || 'Member';
+
+  const details = document.createElement('p');
+  details.textContent = member.email || 'No email';
+
+  const suspendBtn = document.createElement('button');
+  suspendBtn.textContent = 'Suspend';
+  suspendBtn.className = 'btn btn-gold';
+
+  const activateBtn = document.createElement('button');
+  activateBtn.textContent = 'Activate';
+  activateBtn.className = 'btn btn-gold';
+
+  suspendBtn.addEventListener('click', () =>
+    manageMember(member.id, 'suspend')
+  );
+
+  activateBtn.addEventListener('click', () =>
+    manageMember(member.id, 'activate')
+  );
+
+  item.append(name, details, suspendBtn, activateBtn);
+  memberList.append(item);
+
+  });
+});
+async function manageMember(userId, action) {
+  const confirmation = confirm(
+    action === 'suspend'
+      ? 'Completely suspend this member?'
+      : 'Reactivate this member?'
+  );
+
+  if (!confirmation) return;
+
+  const { data, error } = await authClient.functions.invoke(
+    'manage-member',
+    {
+      body: {
+        user_id: userId,
+        action: action
+      }
+    }
+  );
+
+  if (error) {
+    alert('Error: ' + error.message);
+    return;
+  }
+
+  if (data?.error) {
+    alert(data.error);
+    return;
+  }
+
+  alert('Member successfully updated.');
+  loadMembers.click();
+}

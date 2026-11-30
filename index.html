@@ -1,0 +1,99 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+  <meta name="theme-color" content="#090a0d">
+  <meta name="description" content="UAENO1 GOLD — XAUUSD live charts, gold market insights and trading education.">
+  <title>UAENO1 GOLD | Live XAUUSD</title>
+  <link rel="preconnect" href="https://s3.tradingview.com"><link rel="preconnect" href="https://www.tradingview.com">
+  <link rel="stylesheet" href="styles.css">
+<script src="https://unpkg.com/lightweight-charts/dist/lightweight-charts.standalone.production.js"></script>
+</head>
+<body>
+  <header class="topbar">
+    <a class="brand" href="#home" aria-label="UAENO1 GOLD home"><span class="brand-mark">U</span><span>UAENO1 <b>GOLD</b></span></a>
+    <button class="menu-toggle" id="menuToggle" aria-label="Toggle navigation">☰</button>
+    <nav id="nav"><a href="#home">Home</a><a href="#live">Live chart</a><a href="#gold-today">Gold today</a><a href="#insights">Insights</a><a href="#membership">Membership</a><a href="#contact">Contact</a></nav>
+   <div class="account-actions">
+  <button class="btn btn-quiet" id="loginBtn">Sign in</button>
+  <button class="btn btn-gold" id="registerBtn">Create account</button>
+</div>
+  </header>
+  <main>
+    <section class="hero" id="home">
+      <div class="eyebrow"><span></span> UAENO1 GOLD • XAUUSD MARKET DESK</div>
+      <h1>Gold, <em>live.</em></h1>
+      <p>Follow the gold market with live TradingView charts, multi-timeframe views and UAENO1 market insights.</p>
+      <a class="btn btn-gold hero-cta" href="#live">Open live charts <span>↗</span></a>
+      <div class="hero-note">Market data is provided by TradingView. Prices and trading conditions may differ by broker.</div>
+    </section>
+
+    <section class="section chart-section" id="live">
+      <div class="section-heading"><div><div class="eyebrow">LIVE MARKET</div><h2>XAUUSD <span>Live chart</span></h2></div><div class="live-tag"><i></i> TradingView chart</div></div>
+      <div class="toolbar">
+        <div class="layout-switch" aria-label="Chart layout">
+          <button class="layout-btn active" data-layout="1" aria-label="One chart">▣ <small>1</small></button>
+          <button class="layout-btn" data-layout="2" aria-label="Two charts">◫ <small>2</small></button>
+          <button class="layout-btn" data-layout="4" aria-label="Four charts">▦ <small>4</small></button>
+        </div>
+        <label class="time-select">Timeframe <select id="timeframe"><option value="1">1 minute</option><option value="3">3 minutes</option><option value="5" selected>5 minutes</option><option value="15">15 minutes</option><option value="30">30 minutes</option><option value="60">1 hour</option><option value="240">4 hours</option><option value="1D">1 day</option><option value="1W">1 week</option><option value="1M">1 month</option></select></label>
+      </div>
+      <div class="chart-grid one" id="chartGrid"><div class="chart-card"><div class="chart-loading">Loading XAUUSD chart…</div></div></div>
+      <p class="chart-disclaimer">Charts are for information and education only, not financial advice. Trading involves risk.</p>
+    </section>
+
+    <section class="section info-grid" id="gold-today">
+      <article class="info-card"><div class="eyebrow">GOLD TODAY</div><h3>Market overview</h3><p>Use this area for your daily gold outlook, important price levels and major market events.</p></article>
+      <article class="info-card" id="insights"><div class="eyebrow">UAENO1 INSIGHTS</div><h3>Trading ideas & analysis</h3><p>Publish your XAUUSD analysis, educational articles and market recaps here.</p></article>
+      <article class="info-card" id="membership"><div class="eyebrow">MEMBERSHIP</div><h3>Join UAENO1 GOLD</h3><p>Membership plans and protected members-only content will be connected in the next development stage.</p><button class="text-link" data-message="Membership checkout is not connected yet. We will add it after choosing your payment provider.">Explore membership ↗</button></article>
+    </section>
+    <section class="contact-strip" id="contact"><div><div class="eyebrow">STAY CONNECTED</div><h2>Trade with a plan. Follow the market.</h2><p>UAENO1 GOLD — XAUUSD education and market insights.</p></div><a class="btn btn-outline" href="#home">Back to top ↑</a></section>
+  </main>
+  <footer><a class="brand" href="#home"><span class="brand-mark">U</span><span>UAENO1 <b>GOLD</b></span></a><span>© <span id="year"></span> UAENO1 GOLD. All rights reserved.</span><span class="tv-credit">Charts by <a href="https://www.tradingview.com/" target="_blank" rel="noopener">TradingView</a></span></footer>
+  <div class="toast" id="toast" role="status" aria-live="polite"></div>
+<div id="authModal" class="auth-modal" style="display:none;">
+  <div class="auth-box">
+    <button id="closeAuth" type="button">✕</button>
+    <h2 id="authTitle">UAENO1 GOLD</h2>
+    <p id="authMessage">Member access</p>
+
+    <form id="authForm">
+      <input id="authName" type="text" placeholder="Your name" autocomplete="name" style="display:none;">
+      <input id="authEmail" type="email" placeholder="Email address" required autocomplete="email">
+      <input id="authPassword" type="password" placeholder="Password (minimum 6 characters)" required minlength="6" autocomplete="current-password">
+      <button id="authSubmit" type="submit">Sign in</button>
+    </form>
+
+    <p id="authStatus" role="status"></p>
+    <button id="switchAuth" type="button">Create an account</button>
+  </div>
+</div>
+</div>
+<!-- Dashboard goes here -->
+<section id="memberDashboard" style="display:none; background:#111; color:#d4af37; padding:30px; margin:25px; border:1px solid #d4af37; border-radius:12px;">
+  <h2>UAENO1 GOLD MEMBER DASHBOARD</h2>
+  <h3>Welcome, <span id="memberName">Member</span></h3>
+  <p>Email: <span id="memberEmail"></span></p>
+  <p>Membership: <strong>FREE MEMBER</strong></p>
+  <p>Access: UAENO1 GOLD Member Area</p>
+  <button id="memberLogout" class="btn btn-gold">Sign Out</button>
+</section>
+<section id="adminDashboard" style="display:none; background:#111; color:#d4af37; padding:30px; margin:25px; border:1px solid #d4af37; border-radius:12px;">
+  <h2>UAENO1 GOLD ADMIN PANEL</h2>
+  <p>Administrator Control Center</p>
+
+  <h3>Member Management</h3>
+  <p>Total members: <span id="totalMembers">0</span></p>
+
+  <button id="loadMembers" class="btn btn-gold">
+    Load Members
+  </button>
+
+  <div id="memberList"></div>
+</section>
+<script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
+<script src="supabase-config.js"></script>
+<script src="app.js"></script>
+</body>
+</html>
+
