@@ -41,6 +41,15 @@ function makeChart(symbol, interval) {
   }
 
   const chart = library.createChart(container, chartOptions);
+// UAENO1: Remember chart position
+const savedRangeKey = 'uaeno1_chart_range_' + frame;
+let isRestoringRange = false;
+
+chart.timeScale().subscribeVisibleTimeRangeChange(range => {
+  if (range && !isRestoringRange) {
+    localStorage.setItem(savedRangeKey, JSON.stringify(range));
+  }
+});
 const fullscreenBtn = document.createElement('button');
 
 fullscreenBtn.textContent = '⛶ Full Screen';
@@ -64,9 +73,32 @@ card.addEventListener('fullscreenchange', () => {
       width: container.clientWidth,
       height: container.clientHeight
     });
-    chart.timeScale().fitContent();
-  }, 100);
+   }, 100);
 });
+// UAENO1 Order Block drawing layers
+const bullishOBSeries = chart.addSeries
+  ? chart.addSeries(library.LineSeries, {
+      color: '#00e676',
+      lineWidth: 2,
+      title: 'Bullish OB'
+    })
+  : chart.addLineSeries({
+      color: '#00e676',
+      lineWidth: 2,
+      title: 'Bullish OB'
+    });
+
+const bearishOBSeries = chart.addSeries
+  ? chart.addSeries(library.LineSeries, {
+      color: '#ff7043',
+      lineWidth: 2,
+      title: 'Bearish OB'
+    })
+  : chart.addLineSeries({
+      color: '#ff7043',
+      lineWidth: 2,
+      title: 'Bearish OB'
+    });
   const candleOptions = {
     upColor: '#26a69a',
     downColor: '#ef5350',
@@ -78,7 +110,47 @@ card.addEventListener('fullscreenchange', () => {
   const candles = chart.addSeries
     ? chart.addSeries(library.CandlestickSeries, candleOptions)
     : chart.addCandlestickSeries(candleOptions);
+   let signalMarkerController = null;
+// UAENO1 Order Block storage
+let bullishOB = [];
+let bearishOB = [];
+let obLines = [];
+// UAENO1 GOLD PRO - Range Filter lines
+  const rangeFilterLine = chart.addSeries
+    ? chart.addSeries(library.LineSeries, {
+        color: '#05ff9b',
+        lineWidth: 3,
+        title: 'Range Filter'
+      })
+    : chart.addLineSeries({
+        color: '#05ff9b',
+        lineWidth: 3,
+        title: 'Range Filter'
+      });
 
+  const upperBandLine = chart.addSeries
+    ? chart.addSeries(library.LineSeries, {
+        color: 'rgba(5,255,155,0.25)',
+        lineWidth: 1,
+        title: 'Upper Band'
+      })
+    : chart.addLineSeries({
+        color: 'rgba(5,255,155,0.25)',
+        lineWidth: 1,
+        title: 'Upper Band'
+      });
+
+  const lowerBandLine = chart.addSeries
+    ? chart.addSeries(library.LineSeries, {
+        color: 'rgba(255,5,131,0.25)',
+        lineWidth: 1,
+        title: 'Lower Band'
+      })
+    : chart.addLineSeries({
+        color: 'rgba(255,5,131,0.25)',
+        lineWidth: 1,
+        title: 'Lower Band'
+      });
   async function loadData() {
     try {
       const client = window.supabaseClient;
@@ -110,8 +182,260 @@ card.addEventListener('fullscreenchange', () => {
         low: Number(row.low_price),
         close: Number(row.close_price)
       }));
+// UAENO1 GOLD PRO - Range Filter calculation
+      function calculateEMA(values, period) {
+        const result = [];
+        const alpha = 2 / (period + 1);
+        let previous = values[0];
 
-      candles.setData(chartData);
+        values.forEach((value, index) => {
+          previous = index === 0
+            ? value
+            : value * alpha + previous * (1 - alpha);
+          result.push(previous);
+        });
+
+        return result;
+      }
+
+      const closes = chartData.map(c => c.close);
+// UAENO1 Bullish and Bearish Order Block detection
+bullishOB = [];
+bearishOB = [];
+
+for (let i = 2; i < chartData.length; i++) {
+  const previous = chartData[i - 1];
+  const current = chartData[i];
+
+  // Bullish OB: last bearish candle before strong bullish move
+  if (
+    previous.close < previous.open &&
+    current.close > current.open &&
+    current.close > previous.high
+  ) {
+    bullishOB.push({
+      top: previous.high,
+      bottom: previous.low,
+      time: previous.time,
+      volume: Number(data[data.length - 1 - i]?.volume || 0)
+    });
+  }
+
+  // Bearish OB: last bullish candle before strong bearish move
+  if (
+    previous.close > previous.open &&
+    current.close < current.open &&
+    current.close < previous.low
+  ) {
+    bearishOB.push({
+      top: previous.high,
+      bottom: previous.low,
+      time: previous.time,
+      volume: Number(data[data.length - 1 - i]?.volume || 0)
+    });
+  }
+}
+      const changes = closes.map((value, i) =>
+        i === 0 ? 0 : Math.abs(value - closes[i - 1])
+      );
+
+      const averageRange = calculateEMA(changes, 20);
+      const smoothRange = calculateEMA(averageRange, 39)
+        .map(value => value * 3.5);
+
+      let filterValue = closes[0];
+      let direction = 0;
+      let previousCondition = 0;
+
+      const filterData = [];
+      const signalMarkers = [];
+      const upperData = [];
+      const lowerData = [];
+
+      for (let i = 0; i < chartData.length; i++) {
+        const price = closes[i];
+        const range = smoothRange[i];
+
+        if (price - range > filterValue) {
+          filterValue = price - range;
+        } else if (price + range < filterValue) {
+          filterValue = price + range;
+        }
+
+        if (i > 0) {
+          direction = filterValue > filterData[i - 1].value
+            ? 1
+            : filterValue < filterData[i - 1].value
+              ? -1
+              : direction;
+        }
+
+        const longCondition =
+          price > filterValue && direction === 1;
+
+        const shortCondition =
+          price < filterValue && direction === -1;
+
+        const buySignal = longCondition && previousCondition === -1;
+        const sellSignal = shortCondition && previousCondition === 1;
+if (buySignal) {
+  signalMarkers.push({
+    time: chartData[i].time,
+    position: 'belowBar',
+    color: '#05ff9b',
+    shape: 'arrowUp',
+    text: 'BUY'
+  });
+}
+
+if (sellSignal) {
+  signalMarkers.push({
+    time: chartData[i].time,
+    position: 'aboveBar',
+    color: '#ff0583',
+    shape: 'arrowDown',
+    text: 'SELL'
+  });
+}
+        if (longCondition) previousCondition = 1;
+        else if (shortCondition) previousCondition = -1;
+
+        filterData.push({ time: chartData[i].time, value: filterValue });
+        upperData.push({ time: chartData[i].time, value: filterValue + range });
+        lowerData.push({ time: chartData[i].time, value: filterValue - range });
+      }
+// UAENO1 Market Structure - Pivot and Break Detection
+const pivotLength = 2;
+
+let lastPH = null;
+let lastPL = null;
+
+for (let i = pivotLength * 2; i < chartData.length; i++) {
+  const pivotIndex = i - pivotLength;
+  const pivot = chartData[pivotIndex];
+
+  let isPivotHigh = true;
+  let isPivotLow = true;
+
+  for (let j = 1; j <= pivotLength; j++) {
+    if (
+      pivot.high <= chartData[pivotIndex - j].high ||
+      pivot.high <= chartData[pivotIndex + j].high
+    ) isPivotHigh = false;
+
+    if (
+      pivot.low >= chartData[pivotIndex - j].low ||
+      pivot.low >= chartData[pivotIndex + j].low
+    ) isPivotLow = false;
+  }
+
+  if (isPivotHigh) lastPH = pivot.high;
+  if (isPivotLow) lastPL = pivot.low;
+
+  const previousClose = chartData[i - 1].close;
+  const currentClose = chartData[i].close;
+
+  if (lastPH !== null &&
+      previousClose <= lastPH &&
+      currentClose > lastPH) {
+    signalMarkers.push({
+      time: chartData[i].time,
+      position: 'belowBar',
+      color: '#05ff9b',
+      shape: 'arrowUp',
+      text: 'BUY CHoCH+'
+    });
+    lastPH = null;
+  }
+
+  if (lastPL !== null &&
+      previousClose >= lastPL &&
+      currentClose < lastPL) {
+    signalMarkers.push({
+      time: chartData[i].time,
+      position: 'aboveBar',
+      color: '#ff0583',
+      shape: 'arrowDown',
+      text: 'SELL CHoCH+'
+    });
+    lastPL = null;
+  }
+}
+      rangeFilterLine.setData(filterData);
+      upperBandLine.setData(upperData);
+      lowerBandLine.setData(lowerData);
+// Draw latest valid UAENO1 Order Block levels
+const lastTime = chartData[chartData.length - 1].time;
+
+const currentPrice = chartData[chartData.length - 1].close;
+
+const latestBullish = [...bullishOB].reverse()
+  .find(ob => Number.isFinite(ob.top) && ob.top < currentPrice);
+
+const latestBearish = [...bearishOB].reverse()
+  .find(ob => Number.isFinite(ob.bottom) && ob.bottom > currentPrice);
+
+const validBullish = latestBullish &&
+  Number.isFinite(latestBullish.top) &&
+  latestBullish.time < lastTime;
+
+const validBearish = latestBearish &&
+  Number.isFinite(latestBearish.bottom) &&
+  latestBearish.time < lastTime;
+
+bullishOBSeries.setData(
+  validBullish
+    ? [
+        { time: latestBullish.time, value: latestBullish.top },
+        { time: lastTime, value: latestBullish.top }
+      ]
+    : []
+);
+
+bearishOBSeries.setData(
+  validBearish
+    ? [
+        { time: latestBearish.time, value: latestBearish.bottom },
+        { time: lastTime, value: latestBearish.bottom }
+      ]
+    : []
+);	candles.setData(chartData);
+// Restore saved chart position
+try {
+  const savedRange = localStorage.getItem(savedRangeKey);
+
+  if (savedRange) {
+    isRestoringRange = true;
+    const rangeToRestore = JSON.parse(savedRange);
+
+    requestAnimationFrame(() => {
+      requestAnimationFrame(() => {
+        chart.timeScale().setVisibleRange(rangeToRestore);
+        isRestoringRange = false;
+      });
+    });
+  } else {
+    chart.timeScale().fitContent();
+  }
+
+} catch (error) {
+  isRestoringRange = false;
+  console.log('Chart position restore:', error);
+}
+// Display UAENO1 BUY/SELL markers
+      signalMarkers.sort((a, b) => a.time - b.time);
+
+      if (library.createSeriesMarkers) {
+        if (signalMarkerController) {
+          signalMarkerController.setMarkers(signalMarkers);
+        } else {
+          signalMarkerController =
+            library.createSeriesMarkers(candles, signalMarkers);
+        }
+      } else if (candles.setMarkers) {
+        candles.setMarkers(signalMarkers);
+      }
+      
       chart.timeScale().fitContent();
       status.textContent = 'UAENO1 GOLD · MT5 · ' + frame;
     } catch (error) {
@@ -133,7 +457,7 @@ card.addEventListener('fullscreenchange', () => {
   requestAnimationFrame(resizeChart);
   loadData();
 
-  const timer = setInterval(loadData, 1000);
+  const timer = setInterval(loadData, 5000);
   card.dataset.chartTimer = String(timer);
 
   return card;
