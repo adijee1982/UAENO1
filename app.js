@@ -567,6 +567,14 @@ authForm.addEventListener('submit', async (event) => {
 
   let result;
 
+   authSubmit.disabled = true;
+  authStatus.textContent = 'Please wait...';
+
+  const email = authEmail.value.trim();
+  const password = authPassword.value;
+
+  let result;
+
   if (authMode === 'register') {
     result = await authClient.auth.signUp({
       email,
@@ -577,6 +585,13 @@ authForm.addEventListener('submit', async (event) => {
         }
       }
     });
+  } else {
+    result = await authClient.auth.signInWithPassword({
+      email,
+      password
+    });
+  }
+
   } else {
     result = await authClient.auth.signInWithPassword({
       email,
