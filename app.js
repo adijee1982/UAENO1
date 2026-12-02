@@ -175,7 +175,8 @@ let obLines = [];
               range: frame === 'M3' ? 900 : 300
             }
           });
-
+console.log('UAENO1 TradingView response:', feedResult);
+      console.log('UAENO1 TradingView error:', feedError);
         if (feedError) throw feedError;
 
         const history = feedResult?.data?.history;
