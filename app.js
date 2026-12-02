@@ -567,14 +567,6 @@ authForm.addEventListener('submit', async (event) => {
 
   let result;
 
-   authSubmit.disabled = true;
-  authStatus.textContent = 'Please wait...';
-
-  const email = authEmail.value.trim();
-  const password = authPassword.value;
-
-  let result;
-
   if (authMode === 'register') {
     result = await authClient.auth.signUp({
       email,
@@ -592,13 +584,6 @@ authForm.addEventListener('submit', async (event) => {
     });
   }
 
-  } else {
-    result = await authClient.auth.signInWithPassword({
-      email,
-      password
-    });
-  }
-
   authSubmit.disabled = false;
 
   if (result.error) {
@@ -606,16 +591,10 @@ authForm.addEventListener('submit', async (event) => {
     return;
   }
 
-  if (authMode === 'register' && !result.data.session) {
-    authStatus.textContent = 'Account created! Please check your email to confirm your account.';
-    return;
-  }
-
   authStatus.textContent = 'Welcome to UAENO1 GOLD!';
   authForm.reset();
   authModal.style.display = 'none';
 });
-
 authClient.auth.onAuthStateChange((event, session) => {
   if (session) {
     loginBtn.textContent = 'Sign Out';
@@ -689,15 +668,18 @@ async function checkAdmin(session) {
 
   if (!session) return;
 
-  const { data: profile, error } = await authClient
-    .from('member_profiles')
-    .select('role')
-    .eq('id', session.user.id)
-    .maybeSingle();
+  const { data, error } = await authClient.rpc(
+    'is_uaeno1_admin'
+  );
 
-  if (error || profile?.role !== 'admin') return;
+  if (error) {
+    console.error('Admin verification failed:', error);
+    return;
+  }
 
-  adminDashboard.style.display = 'block';
+  if (data === true) {
+    adminDashboard.style.display = 'block';
+  }
 }
 
 authClient.auth.onAuthStateChange((event, session) => {
@@ -741,7 +723,7 @@ loadMembers?.addEventListener('click', async () => {
   suspendBtn.className = 'btn btn-gold';
 
   const activateBtn = document.createElement('button');
-  activateBtn.textContent = 'Activate';
+  activateBtn.textContent = 'Approve';
   activateBtn.className = 'btn btn-gold';
 
   suspendBtn.addEventListener('click', () =>
@@ -758,21 +740,23 @@ loadMembers?.addEventListener('click', async () => {
   });
 });
 async function manageMember(userId, action) {
+  const newStatus =
+    action === 'suspend' ? 'suspended' : 'active';
+
   const confirmation = confirm(
     action === 'suspend'
-      ? 'Completely suspend this member?'
-      : 'Reactivate this member?'
+      ? 'Suspend this member?'
+      : 'Approve or activate this member?'
   );
 
   if (!confirmation) return;
 
-  const { data, error } = await authClient.functions.invoke(
-    'manage-member',
+  const { data, error } = await authClient.rpc(
+    'uaeno1_admin_update_member',
     {
-      body: {
-        user_id: userId,
-        action: action
-      }
+      target_user_id: userId,
+      new_status: newStatus,
+      grant_indicator: false
     }
   );
 
@@ -781,11 +765,6 @@ async function manageMember(userId, action) {
     return;
   }
 
-  if (data?.error) {
-    alert(data.error);
-    return;
-  }
-
-  alert('Member successfully updated.');
+  alert('Member status successfully updated.');
   loadMembers.click();
 }
