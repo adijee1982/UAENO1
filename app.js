@@ -160,22 +160,89 @@ let obLines = [];
         return;
       }
 
-      const { data, error } = await client
-        .from('mt5_candles')
-        .select('candle_time,open_price,high_price,low_price,close_price')
-        .eq('symbol', 'XAUUSD')
-        .eq('timeframe', frame)
-        .order('candle_time', { ascending: false })
-        .limit(300);
+     let data = [];
+      let feedSource = 'TradingView';
 
-      if (error) throw error;
+      try {
+        const tvTimeframe = frame === 'M3' ? '1' :
+          frame === 'M5' ? '5' :
+          frame === 'M15' ? '15' : '1';
+
+        const { data: feedResult, error: feedError } =
+          await client.functions.invoke('tradingview-feed', {
+            body: {
+              timeframe: tvTimeframe,
+              range: frame === 'M3' ? 900 : 300
+            }
+          });
+
+        if (feedError) throw feedError;
+
+        const history = feedResult?.data?.history;
+
+        if (!feedResult?.success || !Array.isArray(history) || history.length === 0) {
+          throw new Error('TradingView returned no candle history');
+        }
+
+        data = history.slice().reverse().map(candle => ({
+          candle_time: Number(candle.time),
+          open_price: Number(candle.open),
+          high_price: Number(candle.max),
+          low_price: Number(candle.min),
+          close_price: Number(candle.close),
+          volume: Number(candle.volume || 0)
+        }));
+
+        if (frame === 'M3') {
+          const grouped = new Map();
+
+          data.forEach(candle => {
+            const bucket = Math.floor(candle.candle_time / 180) * 180;
+            const existing = grouped.get(bucket);
+
+            if (!existing) {
+              grouped.set(bucket, {
+                ...candle,
+                candle_time: bucket
+              });
+            } else {
+              existing.high_price = Math.max(existing.high_price, candle.high_price);
+              existing.low_price = Math.min(existing.low_price, candle.low_price);
+              existing.close_price = candle.close_price;
+              existing.volume += candle.volume;
+            }
+          });
+
+          data = Array.from(grouped.values());
+        }
+
+      } catch (tvError) {
+        console.warn('TradingView feed failed. Using MT5 backup:', tvError);
+
+        feedSource = 'MT5 Backup';
+
+        const { data: mt5Rows, error: mt5Error } = await client
+          .from('mt5_candles')
+          .select('candle_time,open_price,high_price,low_price,close_price')
+          .eq('symbol', 'XAUUSD')
+          .eq('timeframe', frame)
+          .order('candle_time', { ascending: false })
+          .limit(300);
+
+        if (mt5Error) throw mt5Error;
+
+        data = (mt5Rows || []).reverse().map(row => ({
+          ...row,
+          volume: Number(row.volume || 0)
+        }));
+      }
 
       if (!data || data.length === 0) {
         status.textContent = 'No candle data found for ' + frame;
         return;
       }
 
-      const chartData = data.reverse().map(row => ({
+      const chartData = data.map(row => ({
         time: Number(row.candle_time),
         open: Number(row.open_price),
         high: Number(row.high_price),
